@@ -9,6 +9,7 @@ from stac_pydantic.api.search import ExtendedSearch
 from starlette.responses import Response
 
 from stac_fastapi.api.models import APIRequest
+from stac_fastapi.core.models.links import set_request_postbody
 from stac_fastapi.types.core import BaseCoreClient
 from stac_fastapi.types.extension import ApiExtension
 from stac_fastapi.types.stac import Collections
@@ -362,7 +363,7 @@ class CollectionsSearchEndpointExtension(ApiExtension):
                 )
 
         # Set the postbody on the request for pagination links
-        request.postbody = body
+        set_request_postbody(request, body)
 
         return await self.client.post_all_collections(
             search_request=search_request, request=request

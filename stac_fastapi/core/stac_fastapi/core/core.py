@@ -26,7 +26,11 @@ from stac_fastapi.core.base_database_logic import BaseDatabaseLogic
 from stac_fastapi.core.base_settings import ApiBaseSettings
 from stac_fastapi.core.datetime_utils import format_datetime_range
 from stac_fastapi.core.exceptions import QueuedSuccess
-from stac_fastapi.core.models.links import PagingLinks
+from stac_fastapi.core.models.links import (
+    PagingLinks,
+    get_request_postbody,
+    set_request_postbody,
+)
 from stac_fastapi.core.queryables import (
     QueryablesCache,
     get_properties_from_cql2_filter,
@@ -519,7 +523,7 @@ class CoreClient(AsyncBaseCoreClient):
         Returns:
             A Collections object containing all the collections in the database and links to various resources.
         """
-        request.postbody = search_request.model_dump(exclude_unset=True)
+        set_request_postbody(request, search_request.model_dump(exclude_unset=True))
 
         fields = None
 
@@ -995,7 +999,7 @@ class CoreClient(AsyncBaseCoreClient):
                 next_token=next_token,
                 links=links,
                 method=request.method,
-                body=getattr(request, "postbody", None),
+                body=get_request_postbody(request),
             )
 
         return stac_types.ItemCollection(

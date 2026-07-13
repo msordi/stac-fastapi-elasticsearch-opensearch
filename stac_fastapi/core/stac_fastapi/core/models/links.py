@@ -13,6 +13,17 @@ from starlette.requests import Request
 # These can be inferred from the item/collection, so they aren't included in the database
 # Instead they are dynamically generated when querying the database using the classes defined below
 INFERRED_LINK_RELS = {"self", "item", "parent", "collection", "root"}
+REQUEST_POSTBODY_ATTR = "postbody"
+
+
+def get_request_postbody(request: Request) -> dict[str, Any] | None:
+    """Return a previously attached POST body from the request, if present."""
+    return getattr(request, REQUEST_POSTBODY_ATTR, None)
+
+
+def set_request_postbody(request: Request, body: dict[str, Any]) -> None:
+    """Attach a POST body to the request for pagination link generation."""
+    setattr(request, REQUEST_POSTBODY_ATTR, body)
 
 
 def merge_params(url: str, newparams: dict) -> str:
@@ -55,13 +66,14 @@ class BaseLinks:
 
     def link_self(self) -> dict:
         """Return the self link."""
-        if self.request.method == "POST" and hasattr(self.request, "postbody"):
+        postbody = get_request_postbody(self.request)
+        if self.request.method == "POST" and postbody is not None:
             return dict(
                 rel=Relations.self.value,
                 type=MimeTypes.json.value,
                 method="POST",
                 href=self.url,
-                body=self.request.postbody,
+                body=postbody,
             )
 
         return dict(rel=Relations.self.value, type=MimeTypes.json.value, href=self.url)
@@ -93,7 +105,7 @@ class BaseLinks:
         """
         # TODO: Pass request.json() into function so this doesn't need to be coroutine
         if self.request.method == "POST":
-            self.request.postbody = await self.request.json()
+            set_request_postbody(self.request, await self.request.json())
         # join passed in links with generated links
         # and update relative paths
         links = self.create_links()
@@ -221,12 +233,13 @@ class PagingLinks(BaseLinks):
                 )
                 return link
             if method == "POST":
+                postbody = get_request_postbody(self.request) or {}
                 return {
                     "rel": Relations.next,
                     "type": MimeTypes.json,
                     "method": method,
                     "href": f"{self.request.url}",
-                    "body": {**self.request.postbody, "token": self.next},
+                    "body": {**postbody, "token": self.next},
                 }
 
         return None
